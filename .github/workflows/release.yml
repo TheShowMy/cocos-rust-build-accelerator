@@ -80,6 +80,15 @@ jobs:
           path: dist/rust-build-accelerator.zip.sha256
           archive: false
           if-no-files-found: error
+      - name: Check the downloadable ZIP before tagging
+        if: github.ref_type != 'tag'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-build-accelerator.zip
+          path: downloaded
+          skip-decompress: true
+      - if: github.ref_type != 'tag'
+        run: cmp dist/rust-build-accelerator.zip downloaded/rust-build-accelerator.zip
 
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
@@ -92,6 +101,7 @@ jobs:
         with:
           pattern: rust-build-accelerator.zip*
           merge-multiple: true
+          skip-decompress: true
       - name: Verify and publish the tested package
         env:
           GH_TOKEN: ${{ github.token }}
