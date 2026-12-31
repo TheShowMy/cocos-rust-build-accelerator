@@ -1,0 +1,8 @@
+/native/target/
+/resources
+/resources.exe
+/stage.node
+/stage-darwin.node
+/dist/
+.DS_Store
+__pycache__/
