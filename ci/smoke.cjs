@@ -46,7 +46,7 @@ async function smoke(project) {
         const classic = version === '3.5.2';
         global.Editor = { App: { version }, Project: { path: project } };
         fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ creator: { version } }));
-        const builder = path.join(ext, 'builder.js');
+        const builder = require.resolve(path.join(ext, 'builder.js'));
         delete require.cache[builder];
         const config = require(builder).configs[classic ? 'web-mobile' : '*'];
         assert.equal(config.options.enabled.default, !classic);
