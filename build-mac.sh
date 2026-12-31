@@ -11,7 +11,9 @@ for triple in aarch64-apple-darwin x86_64-apple-darwin; do
 done
 combine() {
     lipo -create "$target/aarch64-apple-darwin/release/$1" "$target/x86_64-apple-darwin/release/$1" -output "$target/$2"
-    lipo "$target/$2" -verify_arch arm64 x86_64
+    # Some Xcode versions only accept one architecture per verification.
+    lipo "$target/$2" -verify_arch arm64
+    lipo "$target/$2" -verify_arch x86_64
     codesign --force --sign - --timestamp=none "$target/$2"
     codesign --verify --strict --all-architectures "$target/$2"
     cp "$target/$2" "$2"
