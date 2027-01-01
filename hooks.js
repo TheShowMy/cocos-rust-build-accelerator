@@ -51,7 +51,7 @@ exports.onBeforeBuild = async function (options) {
     if (classic && !Object.prototype.hasOwnProperty.call(require('./builder').configs, options.platform)) return;
     const enabled = settings[pkg.name]?.enabled;
     if (enabled === false || (classic && enabled !== true)) return log('已关闭，使用 Creator 原流程');
-    if (options.preview || options.platform === 'preview' || (classic && options.debug)) return log('当前配置使用 Creator 原流程');
+    if (options.preview || options.platform === 'preview') return log('当前配置使用 Creator 原流程');
     const supported = (process.platform === 'darwin' && ['arm64', 'x64'].includes(process.arch)) ||
         (process.platform === 'win32' && process.arch === 'x64');
     if (!supported || (!classic && Editor.App.version !== '3.8.8')) {
@@ -82,7 +82,6 @@ exports.onBeforeBuild = async function (options) {
         }
         ctx.frames = require('./frames.cjs');
         require('./atlas').install(ctx);
-        if (options.debug) return log('调试构建启用图集加速，保留原调试脚本与资源输出');
         installScriptCache(ctx, options.platform);
         if (options.buildMode === 'normal') initTask = { ctx, name:options.outputName, platform:options.platform };
         else log('当前构建模式保留原资源输出');
@@ -98,7 +97,7 @@ exports.onBeforeInit = async function (options, result) {
     initTask = undefined;
     if (task?.classic) return require('./classic.cjs').waitForSpine(task.ctx);
     if (!task || options.outputName !== task.name || options.platform !== task.platform ||
-        options.preview || options.debug || options.buildMode !== 'normal') return;
+        options.preview || options.buildMode !== 'normal') return;
     const before = pending.length;
     try { await require('./resources.cjs').install(task.ctx, options, result); }
     catch (e) {

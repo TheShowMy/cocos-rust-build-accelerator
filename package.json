@@ -1,7 +1,7 @@
 {
     "package_version": 2,
     "name": "rust-build-accelerator",
-    "version": "3.2.0",
+    "version": "3.3.0",
     "editor": ">=3.5.2",
     "title": "Rust 构建加速",
     "description": "支持 Windows x64 和 macOS，适用于 3.5.2 的 Web、微信、字节小游戏和 3.8.8 全平台的公共构建步骤",

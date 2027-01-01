@@ -309,9 +309,9 @@ exports.install = function (ctx, modules, options) {
             finally { release?.(); }
         }));
     }
-    if (options.md5Cache && io.output(options)) {
+    if ((options.debug || options.md5Cache) && io.output(options)) {
         io.install(ctx, modules, file, options);
-        installSuffix(ctx, file(/[\\/]build-task[\\/]suffix\./)?.exports);
+        if (!options.debug) installSuffix(ctx, file(/[\\/]build-task[\\/]suffix\./)?.exports);
     }
     ctx.log('已启用 Creator 3.5.2 构建加速 ' + options.platform);
 };

@@ -153,12 +153,14 @@ function batch(ctx, io, task, kind) {
         const prefix = 'build/' + name + '/';
         const json = [], copies = [];
         let finish;
-        if (!ctx.digests) ctx.digests = releaseDigests(ctx, io).catch(e => log('使用原序列化缓存写入。' + e.message));
-        if (kind === 'outputJSON') {
-            const known = await ctx.digests;
-            ctx.digests = undefined;
-            active();
-            finish = reuseRelease(ctx, io, known);
+        if (!options.debug) {
+            if (!ctx.digests) ctx.digests = releaseDigests(ctx, io).catch(e => log('使用原序列化缓存写入。' + e.message));
+            if (kind === 'outputJSON') {
+                const known = await ctx.digests;
+                ctx.digests = undefined;
+                active();
+                finish = reuseRelease(ctx, io, known);
+            }
         }
         const original = io[kind];
         const release = temporary(replace(io, kind, function (a, b) {
@@ -222,7 +224,7 @@ exports.install = function (ctx, modules, file, options) {
     const helpers = new Set(modules.flatMap(m => m.children).map(m => m.exports).filter(e => e?.readJSON && e?.outputJSON && e?.copy));
     if (helpers.size !== 1) return ctx.log('未识别文件接口，使用原资源处理');
     const [io] = helpers;
-    clean(ctx, io, options);
+    if (!options.debug) clean(ctx, io, options);
     preload(ctx, io, file(/[\\/]data-task[\\/]asset\./)?.exports, file(/[\\/]data-task[\\/]load-script\./)?.exports, options);
     batch(ctx, io, file(/[\\/]build-task[\\/]assets[\\/]index\./)?.exports, 'copy');
     batch(ctx, io, file(/[\\/]build-task[\\/]json\./)?.exports, 'outputJSON');

@@ -1,31 +1,53 @@
 # Cocos Creator · Rust 构建加速
 
-[**下载最新版 rust-build-accelerator.zip**](https://github.com/TheShowMy/cocos-rust-build-accelerator/releases/latest/download/rust-build-accelerator.zip) · [SHA-256](https://github.com/TheShowMy/cocos-rust-build-accelerator/releases/latest/download/rust-build-accelerator.zip.sha256) · [所有版本](https://github.com/TheShowMy/cocos-rust-build-accelerator/releases)
+[**下载最新公开版 rust-build-accelerator.zip**](https://github.com/TheShowMy/cocos-rust-build-accelerator/releases/latest/download/rust-build-accelerator.zip) · [SHA-256](https://github.com/TheShowMy/cocos-rust-build-accelerator/releases/latest/download/rust-build-accelerator.zip.sha256) · [所有版本](https://github.com/TheShowMy/cocos-rust-build-accelerator/releases)
 
 在 Creator 原有的构建面板里加速自动图集、项目脚本编译和本地资源读写。Creator 继续处理资源序列化、最终脚本打包和平台适配。一个安装包支持 **Windows x64** 和 **macOS 11+（Apple Silicon、Intel）**，无需安装 Rust 或 Node.js。
 
 ## 安装和使用
 
-1. 下载上方的 **rust-build-accelerator.zip**，保留 ZIP 格式。GitHub 自动生成的 Source code 压缩包缺少原生模块。
+1. 准备好 **rust-build-accelerator.zip**，保留 ZIP 格式。GitHub 自动生成的 Source code 压缩包缺少原生模块。
 2. 打开目标项目，进入 **扩展 → 扩展管理器 → 项目**。
 3. 点击导入按钮（3.5 为 **+**），选中 ZIP，找到 **Rust 构建加速** 并启用。请安装在项目中。
 4. 打开原有构建任务，检查 **Rust 构建加速 → 图集与脚本加速**，点击原来的 **构建**。在构建日志中搜索 `[RustBuild]`，查看版本、耗时及缓存命中数。
 
 | Creator 版本 | 适用范围 | 新任务默认值 |
 | --- | --- | --- |
-| 3.5.2 | Web Mobile、Web Desktop、微信小游戏、字节小游戏的 Release 构建 | 关闭，需勾选 |
-| 3.8.8 | 注册到所有构建平台，按配置加速公共步骤。Debug 只做图集预读与校验 | 开启，已保存任务沿用原设置 |
+| 3.5.2 | Web Mobile、Web Desktop、微信小游戏、字节小游戏的 Debug 和 Release 构建 | 关闭，需勾选 |
+| 3.8.8 | 注册到所有构建平台，按配置加速 Debug 和 Release 的公共步骤 | 开启，已保存任务沿用原设置 |
 
 仅针对上表两个补丁版本适配。预览、其他版本及不支持的主机使用 Creator 原流程。平台注册范围不代表逐个平台完成了实机验证。安装界面见 [Creator 3.5 官方说明](https://docs.cocos.com/creator/3.5/manual/zh/editor/extension/install.html) 和 [Creator 3.8 官方说明](https://docs.cocos.com/creator/3.8/manual/zh/editor/extension/install.html)。
 
-**关闭加速**时取消任务中的勾选，直接重新构建即可。也可以在扩展管理器中禁用扩展。命令行构建可在现有配置的 `packages` 中设置 `"rust-build-accelerator": { "enabled": false }`，保留其他插件的配置。
+**关闭加速**时取消任务中的勾选，直接重新构建即可。也可以在扩展管理器中禁用扩展。
+
+## Debug 构建（自 3.3.0 起）
+
+| 加速功能 | 3.5.2 Debug | 3.8.8 Debug |
+| --- | :---: | :---: |
+| 自动图集 | ✅ | ✅ |
+| TypeScript 缓存 | ✅ | ✅ |
+| 资源读写优化 | ✅ | ✅ |
+
+上表适用于启用插件的常规 Web Mobile 构建，开启自动图集，使用默认脚本布局，输出到 `project://build`。支持开启 Source Map。构建任务中的 `debug: true` 可以加速，编辑器内部预览（`preview: true` 或平台为 `preview`）仍走原流程。
+
+命令行或自动打包工具请将对应条目合并到现有任务的 `packages` 中，保留其他配置。3.5.2 需要显式开启。要停用时改为 `false`。
+
+```json
+{
+  "packages": {
+    "rust-build-accelerator": { "enabled": true }
+  }
+}
+```
+
+首轮会填充缓存。用相同参数再构建一次，在 `[RustBuild]` 日志中检查「图集资源预读」「TS 命中」以及 3.5.2 的「资源读取命中」「JSON 输出」或 3.8.8 的「资源输出」。插件仅预读本轮 Library，调试序列化和 MD5 后缀仍由 Creator 处理。
 
 ## 加速范围
 
 - **图集**按本次导入的资源计算分组、预读并校验帧。Creator 仍负责排版和生成图片。3.5.2 还会复用稳定的元数据顺序，对独立图集并行处理。
-- **脚本**按源码、模块路径及编译条件缓存 TypeScript、CommonJS 转换、命名和压缩结果。未命中时可并行调用 Creator 随附的编译工具。特殊脚本布局沿用原编译。Source Map 开关使用不同缓存。
-- **3.5.2 资源**在启用 MD5 Cache、输出到 `project://build` 或下一级目录时，可加速旧资源清理、读写与 MD5 后缀处理。调试任务走原流程。
-- **3.8.8 资源**在常规 Release 下计算共享依赖与重定向。关闭 MD5 Cache 并输出到 `project://build` 时，支持批量写入标准 `assets` 目录。标准原生目录 `data/assets` 还会校验内容、复用未变化的文件并移除失效文件。特殊路径、远端包、纹理压缩等不满足条件的步骤沿用原处理。
+- **脚本**按源码、模块路径及编译条件缓存 TypeScript、CommonJS 转换、命名和压缩结果。未命中时可并行调用 Creator 随附的编译工具。特殊脚本布局、热重载等沿用原编译。Debug 和 Release 分目录缓存，Source Map 开关分文件缓存。
+- **3.5.2 资源**输出到 `project://build` 或下一级目录时，Debug 支持资源预读和批量写出。Release 仍需启用 MD5 Cache，同时支持旧资源清理和 MD5 后缀处理。
+- **3.8.8 资源**常规构建支持计算共享依赖与重定向。输出到 `project://build` 时，Debug 及关闭 MD5 Cache 的 Release 支持批量写入标准 `assets` 或原生 `data/assets` 目录。仅符合条件的原生 Release 会按内容复用上轮文件。特殊路径、远端包、纹理压缩等不满足条件的步骤沿用原处理。
 
 扩展依赖对应版本的 Creator 内部接口。首次切换时，3.5.2 中同名脚本入口的分块顺序及 MD5 后缀可能变化。正式发布前请用自己的工程对比构建产物和热更新清单。
 

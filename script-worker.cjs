@@ -5,7 +5,7 @@ const { createRequire } = require('module');
 const v8 = require('v8');
 
 function setup(ctx, options) {
-    if (options.moduleFormat !== 'system' || options.debug ||
+    if (options.moduleFormat !== 'system' ||
         options.bundleCommonChunk || options.modulePreservation !== 'facade' || options.hotModuleReload) return;
     const local = createRequire(ctx.original + '.js');
     const rollup = local('rollup');
@@ -14,7 +14,7 @@ function setup(ctx, options) {
     const { bundles, uuidCompressMap, commonDir, ...compiler } = options;
     const inputs = bundles.map(b => [b.id, path.relative(commonDir, b.outFile)]);
     const identity = JSON.stringify([ctx.version, process.versions.node, rollup.VERSION, compiler, inputs]);
-    return setupCache(local, ctx.dir, identity, false, !!options.sourceMaps);
+    return setupCache(local, ctx.dir, identity, false, !!options.sourceMaps, !!options.debug);
 }
 
 // Rollup 2.37 allocates Foo.ts / Foo2.ts by the completion order of resolveId.
@@ -76,7 +76,7 @@ function cacheStats(local, stats) {
     return () => { if (proto._tryStat === lookup) proto._tryStat = probe; };
 }
 
-function setupCache(local, dir, identity, classic, maps = false) {
+function setupCache(local, dir, identity, classic, maps, debug) {
     const { StageCache } = require('./worker.cjs').native();
     const lib = local('@cocos/creator-programming-mod-lo/lib/transformer/babel/babel-transformer');
     const rollup = local('rollup');
@@ -87,6 +87,8 @@ function setupCache(local, dir, identity, classic, maps = false) {
         !Object.getOwnPropertyDescriptor(rollup, 'rollup')?.writable ||
         !Object.getOwnPropertyDescriptor(babel, 'transform')?.writable ||
         rollup.VERSION !== '2.37.0') throw Error('Unknown Creator script modules');
+    // Keep the existing Release files intact when alternating build modes.
+    if (debug) dir = path.join(dir, 'debug');
     const file = path.join(dir, maps ? 'transforms-map.bin' : 'transforms.bin');
     fs.mkdirSync(dir, { recursive:true });
     const cache = new StageCache(file, identity);
@@ -280,7 +282,7 @@ exports.installClassic = function ({ log, replace, pending, temporary, active },
                 prefix && b.scriptDest?.startsWith(prefix) ? b.scriptDest.slice(prefix.length) : b.scriptDest]);
             const scope = JSON.stringify([Editor.App.version, process.versions.node, stat.size, stat.mtimeMs,
                 platform, options.md5Cache, result.compileOptions, inputs, arguments[3], arguments[4]]);
-            cache = setupCache(createRequire(script.filename), dir, scope, true, !!options.sourceMaps);
+            cache = setupCache(createRequire(script.filename), dir, scope, true, !!options.sourceMaps, !!options.debug);
         } catch (e) {
             log('脚本缓存不可用，保留原编译。' + e.message);
             return original.apply(this, arguments);

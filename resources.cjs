@@ -1,5 +1,5 @@
 'use strict';
-// Scoped to the active Release task. Creator owns serialization and platform output.
+// Scoped to the active build. Creator owns serialization and platform output.
 const path = require('node:path');
 const { randomUUID } = require('crypto');
 const {call,readAll} = require('./worker.cjs');
@@ -92,11 +92,12 @@ async function output(manager,lib,io,run,stats,layout,reuse,ctx) {
     const {active,replace,temporary}=ctx;
     const prefix=rel(layout.dir)+'/assets/';
     const t=Date.now(),reads=new Set(),cache=new Map();
+    const debug=manager.options.debug;
     for(const b of manager.bundles) if(b.output) {
         for(const id of b.assetsWithoutRedirect) {
             const a=lib.getAsset(id);
             if(!a?.meta?.files?.includes('.json')) continue;
-            if (lib.checkUseCache(a)) {
+            if (!debug && lib.checkUseCache(a)) {
                 const file=rel(path.join(lib.getAssetTempDirByUuid(id),'release.json'));
                 reads.add(file);
                 cache.set(id,file);
@@ -146,7 +147,7 @@ async function output(manager,lib,io,run,stats,layout,reuse,ctx) {
     let result;
     try {
         undo.push(useReads(io,values,stats,replace));
-        undo.push(replace(lib,'getSerializedJSON',getSerializedJSON));
+        if (!debug) undo.push(replace(lib,'getSerializedJSON',getSerializedJSON));
         undo.push(replace(io,'outputJSON',writeJSON));
         undo.push(replace(io,'copy',copyFile));
         result=await run();
@@ -199,7 +200,7 @@ exports.install=async function(ctx,options,result) {
         log('分包 '+(Date.now()-start)+' ms，条目 '+stats.entries+'，重定向 '+stats.links);
     }));
     const name=options.outputName;
-    if(options.md5Cache || options.buildPath!=='project://build' || !/^[a-zA-Z0-9_-]{1,80}$/.test(name||'') ||
+    if((options.md5Cache && !options.debug) || options.buildPath!=='project://build' || !/^[a-zA-Z0-9_-]{1,80}$/.test(name||'') ||
         result?.paths?.output!==path.join(Editor.Project.path,'build',name) ||
         ![emit,lib.getSerializedJSON,lib.checkUseCache].every(f=>typeof f==='function')) {
         return log('已启用公共分包加速，当前配置保留原资源输出');
@@ -210,7 +211,7 @@ exports.install=async function(ctx,options,result) {
     let reuse;
     pending.push(replace(manager,'outputAssets',async function(...args) {
         const run=()=>emit.apply(this,args);
-        if(result.paths.dir!==layout.dir || this.options.debug || this.options.preview ||
+        if(result.paths.dir!==layout.dir || this.options.preview ||
             !this.bundles.every(b=>b.compressTask && !Object.keys(b.compressTask).length)) {
             log('当前资源选项使用原输出');
             return run();
@@ -222,7 +223,7 @@ exports.install=async function(ctx,options,result) {
         return value;
     }));
     // Creator clears web/mini-game outputs before this hook. Leave that step in its original order.
-    if(native && previousOutput(layout.dir,options.platform)) {
+    if(native && !options.debug && previousOutput(layout.dir,options.platform)) {
         const id=randomUUID();
         const parked=await ctx.write(call('park',id,name));
         active();

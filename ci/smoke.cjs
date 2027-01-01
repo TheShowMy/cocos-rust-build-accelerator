@@ -11,7 +11,8 @@ const pkg = require(path.join(root, 'package.json'));
 const exe = process.platform === 'win32' ? 'resources.exe' : 'resources';
 
 async function smoke(project) {
-    for (const file of fs.readdirSync(root).filter(file => /\.c?js$/.test(file))) {
+    const scripts = fs.readdirSync(root).filter(file => /\.c?js$/.test(file));
+    for (const file of scripts) {
         execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'inherit' });
     }
     const native = require(path.join(root, 'worker.cjs')).native();
@@ -28,10 +29,11 @@ async function smoke(project) {
     for (const dir of [ext, ...['assets', 'library', 'temp'].map(d => path.join(project, d))]) {
         fs.mkdirSync(dir, { recursive: true });
     }
-    for (const name of ['package.json', 'builder.js', 'worker.cjs', exe]) {
+    for (const name of ['package.json', ...scripts, exe]) {
         fs.copyFileSync(path.join(root, name), path.join(ext, name));
     }
     const worker = require(path.join(ext, 'worker.cjs'));
+    worker.native = () => native; // Keep the loaded addon outside the disposable project on Windows.
     const cachePath = path.join(project, 'temp', 'test.bin');
     const cache = new native.StageCache(cachePath, 'test');
     const key = cache.key('test.ts', 'const a: number = 1');
@@ -63,9 +65,11 @@ async function smoke(project) {
         assert.equal(result.json, 1);
         assert.equal(result.copied, 1);
         for (const file of [json, copy]) assert.equal(fs.readFileSync(path.join(project, file), 'utf8'), contents);
+        await require('./debug.cjs')(project, ext, classic);
         console.log(pkg.name, pkg.version, process.platform, process.arch, 'Creator fixture', version, 'OK');
     }
 }
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rust-build-test-'));
-smoke(dir).finally(() => fs.rmSync(dir, { recursive: true, force: true }));
+// Match Node's resolved module paths when the runner's temporary directory is a symlink.
+smoke(fs.realpathSync(dir)).finally(() => fs.rmSync(dir, { recursive: true, force: true }));
